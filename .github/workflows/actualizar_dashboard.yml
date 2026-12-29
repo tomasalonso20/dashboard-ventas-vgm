@@ -1,0 +1,75 @@
+name: Actualizar Dashboard de Ventas VGM
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "datos_base/**"
+      - "datos_mensuales/**"
+      - "scripts/procesar_ventas.py"
+      - "scripts/requirements.txt"
+      - ".github/workflows/actualizar_dashboard.yml"
+      - "index.html"
+      - "data/dashboard_data.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-etl"
+  cancel-in-progress: false
+
+jobs:
+  procesar-y-desplegar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Instalar dependencias ETL
+        run: pip install -r scripts/requirements.txt
+
+      - name: Procesar archivos base y mensuales
+        run: |
+          if [ -n "$(find datos_base datos_mensuales -type f \( -iname '*.csv' -o -iname '*.xlsx' -o -iname '*.xls' \) 2>/dev/null)" ]; then
+            python scripts/procesar_ventas.py datos_base datos_mensuales data/dashboard_data.json
+          else
+            echo "Sin archivos nuevos en datos_base/ o datos_mensuales/; se mantiene data/dashboard_data.json actual."
+          fi
+
+      - name: Guardar JSON actualizado en el repositorio
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet data/dashboard_data.json; then
+            git add data/dashboard_data.json
+            git commit -m "chore: actualizar datos de ventas automáticamente [skip ci]"
+            git push || (git pull --rebase origin main && git push)
+          else
+            echo "Sin cambios en data/dashboard_data.json."
+          fi
+
+      - name: Configurar GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Subir artefacto web
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "."
+
+      - name: Publicar en GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

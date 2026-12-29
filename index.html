@@ -292,6 +292,68 @@
     font-size: 12px;
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   }
+  .alert-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .mini-kpi {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--danger);
+    border-radius: 8px;
+    padding: 9px 12px;
+  }
+  .mini-kpi.warn { border-left-color: var(--amber); }
+  .mini-kpi.info { border-left-color: var(--primary); }
+  .mini-kpi .lbl { font-size: 11px; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; }
+  .mini-kpi .val { font-size: 18px; font-weight: 800; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .mini-kpi .sub { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .alert-toolbar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .alert-toolbar select, .alert-toolbar input[type="search"] {
+    padding: 5px 9px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #f9fbfd;
+    color: var(--ink);
+    font-size: 12.5px;
+  }
+  .alert-note {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fcd34d;
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12.5px;
+    margin-bottom: 10px;
+  }
+  .alert-note.ok { background: var(--ok-soft); color: #0f5132; border-color: #99f6e4; }
+  .tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .tag.danger { background: var(--danger-soft); color: var(--danger); }
+  .tag.warn { background: #fef3c7; color: #92400e; }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); }
+  .tag.info { background: var(--primary-soft); color: var(--primary); }
+  tr.selected-row td { background: #e6f0f8 !important; }
+  .btn.danger-outline {
+    background: #fff;
+    color: var(--danger);
+    border-color: #fecaca;
+  }
+  .btn.danger-outline:hover { background: var(--danger-soft); }
   .footer-note {
     text-align: center;
     font-size: 11.5px;
@@ -310,8 +372,8 @@
   <div class="topbar-right">
     <span class="badge" id="rangeBadge">—</span>
     <span class="badge" id="rowsBadge">—</span>
-    <button class="btn" id="openUploadBtn" type="button">+ Cargar CSV / XLSX</button>
-    <input type="file" id="quickFileInput" accept=".csv,.xlsx,.xls" style="display:none" />
+    <button class="btn" id="openUploadBtn" type="button">+ Cargar XLS / XLSX / CSV</button>
+    <input type="file" id="quickFileInput" accept=".xls,.xlsx,.csv" multiple style="display:none" />
   </div>
 </header>
 
@@ -424,9 +486,16 @@
     <div class="card">
       <div class="card-hdr">
         <h2>Acumulado Anual (YTD) Comparado</h2>
-        <span class="hint">Suma acumulada mes a mes (2022–2026)</span>
+        <span class="hint">Suma acumulada mes a mes (últimos 5 años)</span>
       </div>
       <div class="chart-wrap tall"><canvas id="chartYtdCum"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <h2 id="yoyBarTitle">Comparativo Mensual en Barras (Último Año vs Anterior)</h2>
+        <span class="hint" id="yoyBarHint">Mes a mes ENE–DIC · respeta vendedor, tipo de doc. y Valores/Unidades</span>
+      </div>
+      <div class="chart-wrap tall"><canvas id="chartYoyBar"></canvas></div>
     </div>
   </section>
 
@@ -450,6 +519,29 @@
 
   <!-- TAB 4: CLIENTES -->
   <section id="panel-clientes" class="panel">
+    <div class="card">
+      <div class="card-hdr">
+        <div>
+          <h2>Radar de Clientes — Comparativa Mes a Mes y Alertas</h2>
+          <span class="hint" id="alertSubHint">Detecta clientes que compraron en el mes base y no registran compras (o cayeron fuerte) en el mes a controlar · sincronizado con filtro Vendedor</span>
+        </div>
+        <button class="btn secondary sm" id="exportAlertsCsv" type="button">Exportar alertas CSV</button>
+      </div>
+      <div class="alert-toolbar">
+        <label style="font-size:12px;font-weight:700;color:var(--muted);">Mes base:</label>
+        <select id="alertBaseYm"></select>
+        <label style="font-size:12px;font-weight:700;color:var(--muted);">Mes control:</label>
+        <select id="alertControlYm"></select>
+        <button class="pill-btn active" data-amode="zero" id="amodeZeroBtn" type="button">Sin compra ($0)</button>
+        <button class="pill-btn" data-amode="drop50" id="amodeDropBtn" type="button">Caída ≥ 50%</button>
+        <button class="pill-btn" data-amode="all" id="amodeAllBtn" type="button">Todos comparables</button>
+        <input id="searchAlertClient" type="search" placeholder="Filtrar cliente o RUT..." style="width:200px;margin-left:auto;" />
+      </div>
+      <div id="alertNotice"></div>
+      <div class="alert-kpis" id="alertKpis"></div>
+      <div class="table-wrap" style="max-height:390px;overflow-y:auto;"><table id="tblClientAlerts"></table></div>
+    </div>
+
     <div class="grid-2">
       <div class="card">
         <div class="card-hdr">
@@ -465,6 +557,14 @@
         </div>
         <div class="chart-wrap tall"><canvas id="chartTopClients"></canvas></div>
       </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">
+        <h2 id="clientMonthlyTitle">Evolución Mensual del Cliente</h2>
+        <span class="hint" id="clientMonthlyHint">Haz clic en cualquier fila de Alertas o Top Clientes para ver sus compras mes a mes</span>
+      </div>
+      <div class="chart-wrap"><canvas id="chartClientMonthly"></canvas></div>
     </div>
   </section>
 
@@ -503,22 +603,25 @@
           <h2>Prueba rápida local (sin subir a GitHub)</h2>
         </div>
         <div class="dropzone" id="dropzone">
-          <h3>Arrastra aquí un CSV o XLSX del ERP</h3>
-          <p>Se procesa 100% en tu navegador. Combina y deduplica contra los datos cargados por <code>(Nombre Doc, N° Doc, Línea)</code>.</p>
-          <p style="margin-top:8px;"><button class="btn primary sm" type="button" id="dzBtn">Seleccionar archivo</button></p>
+          <h3>Arrastra aquí tu archivo crudo de Defontana (.xls, .xlsx o .csv)</h3>
+          <p>Soporta directo el <code>.xls</code> HTML que exporta Defontana (<code>Informes de Ventas → Informe Definible → VENTAS</code>, codificación cp1252, sin editarlo en Excel). Puedes soltar uno o varios archivos a la vez: deduplica automáticamente por <code>(Nombre Doc, N° Doc, Línea)</code> sin sumar doble.</p>
+          <p style="margin-top:10px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button class="btn primary sm" type="button" id="dzBtn">Seleccionar .xls / .xlsx / .csv</button>
+            <button class="btn danger-outline sm" type="button" id="clearLocalUploadBtn" style="display:none;">Limpiar carga local</button>
+          </p>
         </div>
         <div id="uploadLog" style="margin-top:12px;font-size:12.5px;color:#334155;"></div>
       </div>
       <div class="card">
         <div class="card-hdr">
-          <h2>Automatización mensual en GitHub Pages</h2>
+          <h2>Rutina semanal sin duplicados (todos los lunes)</h2>
         </div>
         <ol class="steps-list">
-          <li>Crea tu repositorio en GitHub y sube toda la carpeta del proyecto (incluyendo <code>.github/workflows/actualizar_dashboard.yml</code>).</li>
-          <li>Activa <strong>Settings → Pages → Source: GitHub Actions</strong> y en <strong>Settings → Actions → Workflow permissions</strong> marca <strong>Read and write permissions</strong>.</li>
-          <li>Sube una sola vez tu archivo histórico completo a <code>datos_base/</code> (ej. <code>historial de ventas 30.11.26.csv</code>).</li>
-          <li>Cada cierre de mes, arrastra el reporte mensual a <code>datos_mensuales/</code> desde la web de GitHub y haz <strong>Commit changes</strong>.</li>
-          <li>En ~1 minuto, GitHub Actions ejecuta <code>scripts/procesar_ventas.py</code>, limpia signos de <code>N.C.</code>, actualiza <code>data/dashboard_data.json</code> y republica el dashboard automáticamente.</li>
+          <li>En Defontana ve a <strong>Informes de Ventas → Informe Definible → VENTAS</strong> con <em>Muestra documentos nulos</em> <strong>desmarcado</strong>.</li>
+          <li>Exporta siempre el <strong>mes acumulado</strong> (<code>Desde = día 1</code>, <code>Hasta = hoy</code>) y guarda con nombre fijo mensual: <code>ventas_2026_12.xls</code>.</li>
+          <li><strong>Vista previa inmediata:</strong> arrastra el <code>.xls</code> crudo aquí para ver alertas de clientes (si tu JSON base aún no trae detalle mensual, puedes soltar también el mes anterior o exportar 2 meses juntos; no duplicará ventas en la matriz).</li>
+          <li><strong>Actualización permanente en GitHub:</strong> cada lunes <strong>reemplaza</strong> el mismo <code>ventas_YYYY_MM.xls</code> en <code>datos_mensuales/</code> (en vez de crear semana1, semana2...) y haz <strong>Commit changes</strong>.</li>
+          <li>Con <code>procesar_ventas.py</code> actualizado para leer HTML <code>.xls</code> y generar <code>clients_monthly</code>, GitHub Actions actualiza todo automáticamente sin duplicar registros.</li>
         </ol>
       </div>
     </div>
@@ -534,8 +637,14 @@ const MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SEP','OCT','NOV'
 const MES_MAP = Object.fromEntries(MESES.map((m,i)=>[m,i+1]));
 const PALETTE = ['#0f4c81','#0d9488','#d97706','#6366f1','#e11d48','#475569','#16a34a','#0284c7'];
 
+let BASE_DATA = null;
 let DATA = null;
 let CHARTS = {};
+const SESSION_ROWS = new Map(); // llave unica: Nombre Doc|N° Doc|Línea
+const SESSION_FILES = [];
+let CLIENT_MONTHLY_ROWS = []; // [yr, mo, vendorName, cod, nombre, total, qty, docs, lastDateISO]
+let CLIENT_MONTHS_SET = new Set(); // "YYYY-MM"
+let LAST_ALERT_EXPORT = [];
 let STATE = {
   year: '2026',
   vendor: 'ALL',
@@ -547,8 +656,40 @@ let STATE = {
   selectedSku: 'YT58540',
   clientSearch: '',
   skuSearch: '',
-  clientSort: { col: 'total', dir: -1 }
+  clientSort: { col: 'total', dir: -1 },
+  alertBaseYm: '',
+  alertControlYm: '',
+  alertMode: 'zero',
+  alertSearch: '',
+  selectedClientCod: ''
 };
+
+function escHtml(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function fmtDateISO(dt) {
+  return dt.getFullYear() + '-' + String(dt.getMonth()+1).padStart(2,'0') + '-' + String(dt.getDate()).padStart(2,'0');
+}
+function fmtDateCL(iso) {
+  if (!iso || iso.length < 10) return '—';
+  const [y, m, d] = iso.slice(0,10).split('-');
+  return `${d}-${m}-${y}`;
+}
+function daysBetweenISO(isoFrom, isoTo) {
+  if (!isoFrom || !isoTo) return null;
+  const [y1,m1,d1] = isoFrom.slice(0,10).split('-').map(Number);
+  const [y2,m2,d2] = isoTo.slice(0,10).split('-').map(Number);
+  return Math.round((Date.UTC(y2,m2-1,d2) - Date.UTC(y1,m1-1,d1)) / 86400000);
+}
+function ymLabel(ym) {
+  if (!ym || !ym.includes('-')) return '—';
+  const [y, m] = ym.split('-');
+  return `${MESES[Number(m)-1]} ${y}`;
+}
+function prevYmStr(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  return m === 1 ? `${y-1}-12` : `${y}-${String(m-1).padStart(2,'0')}`;
+}
 
 // Formatters
 const fmtCLP = n => {
@@ -880,6 +1021,64 @@ function renderMatriz() {
       scales: { y: { ticks: { callback: v => mode==='val'?fmtShortCLP(v):fmtNum(v) } } }
     }
   });
+
+  // Gráfico de barras mes x mes: siempre último año vs año anterior (ej. 2026 vs 2025)
+  const latestY = Math.max(...DATA.meta.years);
+  const prevY = DATA.meta.years.includes(latestY - 1) ? latestY - 1 : null;
+  const maxMLatest = DATA.meta.max_month_by_year[latestY] || 12;
+  const isPartialMax = DATA.meta.date_max && DATA.meta.date_max.startsWith(String(latestY));
+  document.getElementById('yoyBarTitle').textContent = prevY
+    ? `Comparativo Mensual en Barras: ${latestY} vs ${prevY}`
+    : `Venta Mensual en Barras: ${latestY}`;
+  document.getElementById('yoyBarHint').textContent =
+    `${mode==='val'?'Valores CLP Netos':'Unidades'} · siempre compara el último año cargado vs el anterior${isPartialMax ? ' · corte al ' + fmtDateCL(DATA.meta.date_max) : ''}`;
+
+  const barDatasets = [];
+  if (prevY !== null) {
+    barDatasets.push({
+      label: String(prevY),
+      data: matrix[prevY].slice(),
+      backgroundColor: '#94a3b8',
+      borderRadius: 4
+    });
+  }
+  barDatasets.push({
+    label: String(latestY),
+    data: matrix[latestY].map((v, mi) => (mi + 1 <= maxMLatest || v !== 0) ? v : null),
+    backgroundColor: '#0f4c81',
+    borderRadius: 4
+  });
+
+  destroyChart('yoyBar');
+  CHARTS.yoyBar = new Chart(document.getElementById('chartYoyBar'), {
+    type: 'bar',
+    data: { labels: MESES, datasets: barDatasets },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        tooltip: {
+          callbacks: {
+            label: c => `${c.dataset.label}: ${c.parsed.y === null ? 'Sin datos' : (mode==='val' ? fmtCLP(c.parsed.y) : fmtNum(c.parsed.y))}`,
+            afterBody: items => {
+              if (prevY === null) return '';
+              const i = items[0].dataIndex;
+              const vPrev = matrix[prevY][i] || 0;
+              const vCur = (i + 1 <= maxMLatest || matrix[latestY][i] !== 0) ? (matrix[latestY][i] || 0) : null;
+              if (vCur === null) return `Sin datos cargados en ${latestY}`;
+              const diff = vCur - vPrev;
+              const pct = vPrev !== 0 ? (diff / Math.abs(vPrev)) * 100 : null;
+              const diffTxt = mode === 'val' ? fmtCLP(diff) : fmtNum(diff) + ' u.';
+              return `Dif. ${latestY} vs ${prevY}: ${diff >= 0 ? '+' : ''}${diffTxt}${pct !== null ? ' (' + fmtPct(pct) + ')' : ''}`;
+            }
+          }
+        }
+      },
+      scales: {
+        y: { ticks: { callback: v => mode==='val' ? fmtShortCLP(v) : fmtNum(v) } }
+      }
+    }
+  });
 }
 
 function renderVendedores() {
@@ -939,7 +1138,298 @@ function renderVendedores() {
   document.getElementById('tblVendorMonthly').innerHTML = h2;
 }
 
+function syncClientMonthlyPool() {
+  // Combina DATA.clients_monthly (cuando el JSON ya lo trae) con SESSION_ROWS subidos en navegador.
+  // Si un mes (YYYY-MM) fue subido en esta sesión, los datos crudos de sesión reemplazan ese mes sin duplicar.
+  CLIENT_MONTHLY_ROWS = [];
+  CLIENT_MONTHS_SET = new Set();
+
+  const sessionByYm = new Map();
+  SESSION_ROWS.forEach(r => {
+    const dt = r._dt;
+    if (!dt) return;
+    const yr = dt.getFullYear(), mo = dt.getMonth() + 1;
+    const ym = `${yr}-${String(mo).padStart(2,'0')}`;
+    if (!sessionByYm.has(ym)) sessionByYm.set(ym, new Map());
+    const bucket = sessionByYm.get(ym);
+    const vn = r._vendor;
+    const cod = r._cod;
+    const key = `${vn}|${cod}`;
+    if (!bucket.has(key)) {
+      bucket.set(key, { yr, mo, vn, cod, nombre: r._nombre, total: 0, qty: 0, docs: new Set(), lastDate: '' });
+    }
+    const obj = bucket.get(key);
+    obj.total += r._tot;
+    obj.qty += r._qty;
+    obj.docs.add(r._docKey);
+    if (!r._isNC && r._dateISO > obj.lastDate) obj.lastDate = r._dateISO;
+    obj.nombre = r._nombre || obj.nombre;
+  });
+
+  if (BASE_DATA && Array.isArray(BASE_DATA.clients_monthly)) {
+    BASE_DATA.clients_monthly.forEach(c => {
+      const [yr, mo, vIdx, cod, nombre, total, qty, docs, lastDate] = c;
+      const ym = `${yr}-${String(mo).padStart(2,'0')}`;
+      if (sessionByYm.has(ym)) return;
+      const vn = (BASE_DATA.vendors && BASE_DATA.vendors[vIdx]) ? BASE_DATA.vendors[vIdx] : 'SIN DATO';
+      CLIENT_MONTHLY_ROWS.push([yr, mo, vn, cod, nombre, total, qty, docs || 0, lastDate || '']);
+      CLIENT_MONTHS_SET.add(ym);
+    });
+  }
+
+  sessionByYm.forEach((bucket, ym) => {
+    bucket.forEach(obj => {
+      CLIENT_MONTHLY_ROWS.push([obj.yr, obj.mo, obj.vn, obj.cod, obj.nombre, obj.total, obj.qty, obj.docs.size, obj.lastDate]);
+    });
+    CLIENT_MONTHS_SET.add(ym);
+  });
+}
+
+function populateAlertSelectors() {
+  const selBase = document.getElementById('alertBaseYm');
+  const selCtrl = document.getElementById('alertControlYm');
+  if (!selBase || !selCtrl) return;
+
+  const ymSet = new Set(CLIENT_MONTHS_SET);
+  DATA.monthly.forEach(r => ymSet.add(`${r[0]}-${String(r[1]).padStart(2,'0')}`));
+  const allYms = [...ymSet].sort().reverse();
+  if (!allYms.length) return;
+
+  const opts = allYms.map(ym => {
+    const tag = CLIENT_MONTHS_SET.has(ym) ? '' : ' (sin detalle)';
+    return `<option value="${ym}">${ymLabel(ym)}${tag}</option>`;
+  }).join('');
+  selBase.innerHTML = opts;
+  selCtrl.innerHTML = opts;
+
+  if (!STATE.alertControlYm || !ymSet.has(STATE.alertControlYm)) {
+    const withDetail = [...CLIENT_MONTHS_SET].sort().reverse();
+    STATE.alertControlYm = withDetail.length ? withDetail[0] : allYms[0];
+  }
+  if (!STATE.alertBaseYm || !ymSet.has(STATE.alertBaseYm)) {
+    const cand = prevYmStr(STATE.alertControlYm);
+    STATE.alertBaseYm = ymSet.has(cand) ? cand : (allYms[1] || allYms[0]);
+  }
+  selCtrl.value = STATE.alertControlYm;
+  selBase.value = STATE.alertBaseYm;
+}
+
+function renderClientAlerts() {
+  syncClientMonthlyPool();
+  populateAlertSelectors();
+
+  const noticeEl = document.getElementById('alertNotice');
+  const kpiEl = document.getElementById('alertKpis');
+  const tblEl = document.getElementById('tblClientAlerts');
+  const baseYm = STATE.alertBaseYm;
+  const ctrlYm = STATE.alertControlYm;
+
+  const hasBase = CLIENT_MONTHS_SET.has(baseYm);
+  const hasCtrl = CLIENT_MONTHS_SET.has(ctrlYm);
+  const missing = [];
+  if (!hasBase) missing.push(ymLabel(baseYm));
+  if (!hasCtrl && ctrlYm !== baseYm) missing.push(ymLabel(ctrlYm));
+
+  if (missing.length) {
+    noticeEl.innerHTML = `<div class="alert-note"><strong>Falta detalle mensual de clientes para: ${missing.join(' y ')}.</strong> Tu <code>dashboard_data.json</code> actual guarda clientes agrupados por año. Para activar las alertas aquí mismo, ve a <strong>Cargar Mensual / GitHub</strong> y arrastra el <code>.xls</code> crudo de Defontana (por ejemplo rango <code>01/11/2026</code> al <code>29/12/2026</code>, o el mes de noviembre + diciembre por separado) — no duplicará ventas en la matriz.</div>`;
+    kpiEl.innerHTML = '';
+    tblEl.innerHTML = '';
+    LAST_ALERT_EXPORT = [];
+    return;
+  }
+
+  noticeEl.innerHTML = `<div class="alert-note ok">Comparando <strong>${ymLabel(baseYm)}</strong> vs <strong>${ymLabel(ctrlYm)}</strong>${STATE.vendor !== 'ALL' ? ' · Vendedor: <strong>' + escHtml(STATE.vendor) + '</strong>' : ' · Todos los vendedores'} · Corte referencia: <strong>${fmtDateCL(DATA.meta.date_max)}</strong>.</div>`;
+
+  const lastDateGlobal = {};
+  const ctrlOtherVendor = {};
+  const baseMap = {}, ctrlMap = {};
+
+  CLIENT_MONTHLY_ROWS.forEach(([yr, mo, vn, cod, nombre, total, qty, docs, lastDate]) => {
+    const ym = `${yr}-${String(mo).padStart(2,'0')}`;
+    if (lastDate && (!lastDateGlobal[cod] || lastDate > lastDateGlobal[cod])) {
+      lastDateGlobal[cod] = lastDate;
+    }
+    const vendorMatches = (STATE.vendor === 'ALL' || vn === STATE.vendor);
+    if (!vendorMatches) {
+      if (ym === ctrlYm && total > 0) ctrlOtherVendor[cod] = (ctrlOtherVendor[cod] || 0) + total;
+      return;
+    }
+    if (ym === baseYm) {
+      if (!baseMap[cod]) baseMap[cod] = { cod, nombre, total: 0, qty: 0, docs: 0, vendors: {}, lastDate: '' };
+      baseMap[cod].total += total; baseMap[cod].qty += qty; baseMap[cod].docs += docs;
+      baseMap[cod].vendors[vn] = (baseMap[cod].vendors[vn] || 0) + total;
+      if (lastDate && lastDate > baseMap[cod].lastDate) baseMap[cod].lastDate = lastDate;
+    }
+    if (ym === ctrlYm) {
+      if (!ctrlMap[cod]) ctrlMap[cod] = { cod, nombre, total: 0, qty: 0, docs: 0, vendors: {}, lastDate: '' };
+      ctrlMap[cod].total += total; ctrlMap[cod].qty += qty; ctrlMap[cod].docs += docs;
+      ctrlMap[cod].vendors[vn] = (ctrlMap[cod].vendors[vn] || 0) + total;
+      if (lastDate && lastDate > ctrlMap[cod].lastDate) ctrlMap[cod].lastDate = lastDate;
+    }
+  });
+
+  const allCods = new Set([...Object.keys(baseMap), ...Object.keys(ctrlMap)]);
+  const pickMainVendor = obj => {
+    if (!obj) return '—';
+    const entries = Object.entries(obj.vendors).sort((a,b)=>b[1]-a[1]);
+    if (!entries.length) return '—';
+    return entries.length > 1 ? `${entries[0][0]} (+${entries.length-1})` : entries[0][0];
+  };
+
+  let rows = [];
+  let cntZero = 0, riskZero = 0, cntDrop = 0, riskDrop = 0;
+
+  allCods.forEach(cod => {
+    const b = baseMap[cod], c = ctrlMap[cod];
+    const vBase = b ? b.total : 0;
+    const vCtrl = c ? c.total : 0;
+    const nombre = (c && c.nombre) || (b && b.nombre) || cod;
+    const mainVendor = pickMainVendor(b || c);
+    const diff = vCtrl - vBase;
+    const varPct = vBase > 0 ? (diff / vBase) * 100 : null;
+    const lastInv = (c && c.lastDate) || (b && b.lastDate) || lastDateGlobal[cod] || '';
+    const daysSin = lastInv ? daysBetweenISO(lastInv, DATA.meta.date_max) : null;
+    const otherV = ctrlOtherVendor[cod] || 0;
+
+    let status = 'ok';
+    if (vBase > 0 && vCtrl <= 0) { status = 'zero'; cntZero++; riskZero += vBase; }
+    else if (vBase > 0 && vCtrl < vBase * 0.5) { status = 'drop50'; cntDrop++; riskDrop += (vBase - vCtrl); }
+    else if (vBase <= 0 && vCtrl > 0) { status = 'new'; }
+
+    rows.push({ cod, nombre, mainVendor, vBase, vCtrl, diff, varPct, lastInv, daysSin, status, otherV });
+  });
+
+  kpiEl.innerHTML = `
+    <div class="mini-kpi"><div class="lbl">Sin compra en ${ymLabel(ctrlYm)}</div><div class="val">${fmtNum(cntZero)}</div><div class="sub">Compraron en ${ymLabel(baseYm)} y llevan $0</div></div>
+    <div class="mini-kpi"><div class="lbl">Venta en riesgo (sin compra)</div><div class="val">${fmtCLP(riskZero)}</div><div class="sub">Facturación neta del mes base</div></div>
+    <div class="mini-kpi warn"><div class="lbl">Caída ≥ 50%</div><div class="val">${fmtNum(cntDrop)}</div><div class="sub">Diferencia: ${fmtCLP(riskDrop)}</div></div>
+    <div class="mini-kpi info"><div class="lbl">Base activa (${ymLabel(baseYm)})</div><div class="val">${fmtNum(Object.values(baseMap).filter(x=>x.total>0).length)}</div><div class="sub">vs ${fmtNum(Object.values(ctrlMap).filter(x=>x.total>0).length)} activos en ${ymLabel(ctrlYm)}</div></div>
+  `;
+
+  if (STATE.alertMode === 'zero') rows = rows.filter(r => r.status === 'zero');
+  else if (STATE.alertMode === 'drop50') rows = rows.filter(r => r.status === 'zero' || r.status === 'drop50');
+
+  const q = STATE.alertSearch.trim().toLowerCase();
+  if (q) rows = rows.filter(r => r.cod.toLowerCase().includes(q) || r.nombre.toLowerCase().includes(q) || r.mainVendor.toLowerCase().includes(q));
+
+  rows.sort((a,b) => (b.vBase - a.vBase) || (b.vCtrl - a.vCtrl));
+  LAST_ALERT_EXPORT = rows;
+
+  const badgeHtml = r => {
+    const extra = (r.otherV > 0 && STATE.vendor !== 'ALL') ? ` <span class="tag info" title="Compró ${fmtCLP(r.otherV)} con otro vendedor en ${ymLabel(ctrlYm)}">otro vend.</span>` : '';
+    if (r.status === 'zero') return `<span class="tag danger">Sin compra</span>${extra}`;
+    if (r.status === 'drop50') return `<span class="tag warn">Caída ≥50%</span>${extra}`;
+    if (r.status === 'new') return `<span class="tag info">Nuevo</span>`;
+    return `<span class="tag ok">Activo</span>`;
+  };
+
+  let html = `<thead><tr><th class="left">Estado</th><th class="left">RUT</th><th class="left">Cliente</th><th class="left">Vendedor</th><th>${ymLabel(baseYm)}</th><th>${ymLabel(ctrlYm)}</th><th>Dif. ($)</th><th>Var %</th><th>Últ. factura</th><th>Días s/compra</th></tr></thead><tbody>`;
+  if (!rows.length) {
+    html += `<tr><td colspan="10" style="text-align:center;padding:18px;color:var(--muted);">Sin clientes que coincidan con este filtro.</td></tr>`;
+  } else {
+    rows.slice(0, 150).forEach(r => {
+      const sel = STATE.selectedClientCod === r.cod ? ' selected-row' : '';
+      html += `<tr class="clickable${sel}" data-cod="${escHtml(r.cod)}">
+        <td class="left">${badgeHtml(r)}</td>
+        <td class="left"><code>${escHtml(r.cod)}</code></td>
+        <td class="left"><strong>${escHtml(r.nombre)}</strong></td>
+        <td class="left" style="font-size:11.5px;color:var(--muted);">${escHtml(r.mainVendor)}</td>
+        <td><strong>${fmtCLP(r.vBase)}</strong></td>
+        <td>${r.vCtrl === 0 ? '<span style="color:var(--danger);font-weight:700;">$0</span>' : fmtCLP(r.vCtrl)}</td>
+        <td class="${r.diff>=0?'up':'down'}">${fmtCLP(r.diff)}</td>
+        <td class="${r.varPct===null?'neutral':(r.varPct>=0?'up':'down')}">${r.varPct===null?'Nuevo':fmtPct(r.varPct)}</td>
+        <td>${fmtDateCL(r.lastInv)}</td>
+        <td>${r.daysSin === null ? '—' : `<strong class="${r.daysSin>=30?'down':(r.daysSin>=15?'neutral':'up')}">${r.daysSin} d</strong>`}</td>
+      </tr>`;
+    });
+  }
+  html += '</tbody>';
+  tblEl.innerHTML = html;
+  tblEl.querySelectorAll('tr.clickable').forEach(tr => {
+    tr.onclick = () => {
+      STATE.selectedClientCod = tr.dataset.cod;
+      renderClientes();
+    };
+  });
+}
+
+function renderClientMonthlyChart() {
+  destroyChart('clientMonthly');
+  const titleEl = document.getElementById('clientMonthlyTitle');
+  const hintEl = document.getElementById('clientMonthlyHint');
+  const cod = STATE.selectedClientCod;
+  if (!cod) {
+    titleEl.textContent = 'Evolución Mensual del Cliente';
+    hintEl.textContent = 'Haz clic en cualquier fila de Alertas o Top Clientes para ver sus compras mes a mes';
+    return;
+  }
+  const targetYr = STATE.year === 'ALL' ? Math.max(...DATA.meta.years) : Number(STATE.year);
+  let nombre = cod;
+  const arr = Array(12).fill(0);
+  const avail = Array(12).fill(false);
+
+  CLIENT_MONTHLY_ROWS.forEach(([yr, mo, vn, c, nom, total]) => {
+    if (c !== cod) return;
+    nombre = nom || nombre;
+    if (yr !== targetYr) return;
+    if (STATE.vendor !== 'ALL' && vn !== STATE.vendor) return;
+    arr[mo - 1] += total;
+    avail[mo - 1] = true;
+  });
+  for (let m = 1; m <= 12; m++) {
+    if (CLIENT_MONTHS_SET.has(`${targetYr}-${String(m).padStart(2,'0')}`)) avail[m-1] = true;
+  }
+  const hasAny = avail.some(Boolean);
+  titleEl.textContent = `Evolución Mensual: ${nombre} (${cod}) — ${targetYr}`;
+  hintEl.textContent = hasAny
+    ? `Meses con detalle cargado en ${targetYr}: ${avail.filter(Boolean).length}/12`
+    : `Sin detalle mensual cargado para ${targetYr} (carga el .xls de Defontana o actualiza procesar_ventas.py)`;
+  if (!hasAny) return;
+
+  CHARTS.clientMonthly = new Chart(document.getElementById('chartClientMonthly'), {
+    type: 'bar',
+    data: {
+      labels: MESES,
+      datasets: [{
+        label: `Venta Neta ${targetYr}`,
+        data: arr.map((v, i) => avail[i] ? v : null),
+        backgroundColor: arr.map((v, i) => !avail[i] ? '#e2e8f0' : (v <= 0 ? '#e11d48' : '#0f4c81')),
+        borderRadius: 5
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: { callbacks: { label: c => c.parsed.y === null ? 'Sin detalle mensual cargado' : fmtCLP(c.parsed.y) } }
+      },
+      scales: { y: { ticks: { callback: v => fmtShortCLP(v) } } }
+    }
+  });
+}
+
+function exportAlertsCsv() {
+  if (!LAST_ALERT_EXPORT.length) {
+    showStatus('No hay filas de alertas para exportar en este filtro.', 'info');
+    return;
+  }
+  const bLbl = ymLabel(STATE.alertBaseYm), cLbl = ymLabel(STATE.alertControlYm);
+  let csv = `Estado;RUT;Cliente;Vendedor;${bLbl};${cLbl};Diferencia;Var_Pct;Ultima_Factura;Dias_Sin_Compra\n`;
+  LAST_ALERT_EXPORT.forEach(r => {
+    const est = r.status === 'zero' ? 'Sin compra' : (r.status === 'drop50' ? 'Caida >=50%' : (r.status === 'new' ? 'Nuevo' : 'Activo'));
+    const vp = r.varPct === null ? '' : r.varPct.toFixed(1).replace('.', ',');
+    csv += `"${est}";"${r.cod}";"${r.nombre.replace(/"/g,'""')}";"${r.mainVendor.replace(/"/g,'""')}";${Math.round(r.vBase)};${Math.round(r.vCtrl)};${Math.round(r.diff)};"${vp}";"${fmtDateCL(r.lastInv)}";${r.daysSin ?? ''}\n`;
+  });
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `alertas_clientes_${STATE.alertBaseYm}_vs_${STATE.alertControlYm}.csv`;
+  a.click();
+}
+
 function renderClientes() {
+  renderClientAlerts();
+
   const curYr = STATE.year === 'ALL' ? null : Number(STATE.year);
   const prevYr = curYr !== null && DATA.meta.years.includes(curYr - 1) ? curYr - 1 : null;
   const cMap = {}, cPrev = {};
@@ -961,10 +1451,13 @@ function renderClientes() {
   const { col, dir } = STATE.clientSort;
   arr.sort((a,b) => (a[col] > b[col] ? 1 : -1) * dir);
 
+  if (!STATE.selectedClientCod && arr.length) STATE.selectedClientCod = arr[0].cod;
+
   let html = `<thead><tr><th class="left" data-sort="cod">RUT</th><th class="left" data-sort="nombre">Cliente</th><th data-sort="total">Venta Neta</th><th>% Part.</th><th data-sort="qty">Unid.</th>${prevYr?`<th>${prevYr} (Año comp.)</th>`:''}</tr></thead><tbody>`;
   arr.slice(0, 100).forEach(c => {
     const sh = grandTot > 0 ? c.total / grandTot * 100 : 0;
-    html += `<tr><td class="left"><code>${c.cod}</code></td><td class="left">${c.nombre}</td><td><strong>${fmtCLP(c.total)}</strong></td><td>${fmtPct(sh,false)}</td><td>${fmtNum(c.qty)}</td>${prevYr?`<td>${cPrev[c.cod]?fmtCLP(cPrev[c.cod]):'—'}</td>`:''}</tr>`;
+    const sel = STATE.selectedClientCod === c.cod ? ' selected-row' : '';
+    html += `<tr class="clickable${sel}" data-cod="${escHtml(c.cod)}"><td class="left"><code>${escHtml(c.cod)}</code></td><td class="left">${escHtml(c.nombre)}</td><td><strong>${fmtCLP(c.total)}</strong></td><td>${fmtPct(sh,false)}</td><td>${fmtNum(c.qty)}</td>${prevYr?`<td>${cPrev[c.cod]?fmtCLP(cPrev[c.cod]):'—'}</td>`:''}</tr>`;
   });
   html += '</tbody>';
   const tbl = document.getElementById('tblClients');
@@ -973,6 +1466,12 @@ function renderClientes() {
     th.onclick = () => {
       const k = th.dataset.sort;
       STATE.clientSort = { col: k, dir: STATE.clientSort.col === k ? -STATE.clientSort.dir : -1 };
+      renderClientes();
+    };
+  });
+  tbl.querySelectorAll('tr.clickable').forEach(tr => {
+    tr.onclick = () => {
+      STATE.selectedClientCod = tr.dataset.cod;
       renderClientes();
     };
   });
@@ -992,6 +1491,8 @@ function renderClientes() {
       scales: { x: { ticks: { callback: v => fmtShortCLP(v) } } }
     }
   });
+
+  renderClientMonthlyChart();
 }
 
 function renderProductos() {
@@ -1099,11 +1600,12 @@ function exportMatriz() {
   a.click();
 }
 
-// Browser-side CSV/XLSX parser to preview new monthly exports instantly!
+// Lector crudo Defontana (.xls HTML cp1252, .xlsx binario, .csv) con deduplicación real por llave única
 function parseLocalNum(v) {
-  if (typeof v === 'number') return v;
+  if (typeof v === 'number') return isNaN(v) ? 0 : v;
   if (v === null || v === undefined) return 0;
-  let s = String(v).trim().replace(/\$/g, '');
+  let s = String(v).trim().replace(/\$/g, '').replace(/\s+/g, '');
+  if (!s) return 0;
   if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
   const n = Number(s);
   return isNaN(n) ? 0 : n;
@@ -1118,25 +1620,54 @@ function parseLocalDate(v) {
   const s = String(v).trim();
   const m = s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})/);
   if (m) return new Date(Number(m[3]), Number(m[2])-1, Number(m[1]));
+  const m2 = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (m2) return new Date(Number(m2[1]), Number(m2[2])-1, Number(m2[3]));
   const d2 = new Date(s);
   return isNaN(d2) ? null : d2;
 }
+function normIntKey(v) {
+  const s = String(v ?? '').trim();
+  const n = Number(s);
+  return (s !== '' && isFinite(n) && /^\d+$/.test(s)) ? String(n) : s;
+}
+function decodeSmartBuffer(buf) {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(buf);
+  } catch {
+    return new TextDecoder('windows-1252').decode(buf);
+  }
+}
+function parseHtmlXlsTable(htmlText) {
+  const doc = new DOMParser().parseFromString(htmlText, 'text/html');
+  const table = doc.querySelector('table');
+  if (!table) return [];
+  const trs = [...table.querySelectorAll('tr')];
+  if (trs.length < 2) return [];
+  const headers = [...trs[0].querySelectorAll('th,td')].map(el => el.textContent.replace(/\u00a0/g, ' ').trim());
+  const rows = [];
+  for (let i = 1; i < trs.length; i++) {
+    const cells = trs[i].querySelectorAll('td,th');
+    if (cells.length < headers.length) continue;
+    const obj = {};
+    for (let j = 0; j < headers.length; j++) {
+      obj[headers[j]] = cells[j].textContent.replace(/\u00a0/g, ' ').trim();
+    }
+    rows.push(obj);
+  }
+  return rows;
+}
+function deepCloneData(obj) {
+  return JSON.parse(JSON.stringify(obj));
+}
 
-function mergeRowsIntoDATA(rawRows, fileName) {
-  const logEl = document.getElementById('uploadLog');
-  if (!rawRows || !rawRows.length) {
-    showStatus('El archivo no contiene filas válidas.', 'err');
-    return;
-  }
-  // Check headers
-  const sample = {};
-  Object.keys(rawRows[0]).forEach(k => sample[k.trim()] = rawRows[0][k]);
-  if (!('Total Detalle' in sample) || !('Nombre Doc' in sample) || !('Fecha' in sample)) {
-    showStatus('Faltan columnas esperadas del ERP (Nombre Doc, Fecha, Total Detalle).', 'err');
-    return;
-  }
-  // Re-aggregate incoming file into monthly/vendor/doc/cond/client tuples
-  let added = 0, netAdd = 0;
+function rebuildDataFromSession(lastFileName='') {
+  if (!BASE_DATA) return;
+  DATA = deepCloneData(BASE_DATA);
+
+  // Meses ya incluidos en BASE_DATA para no duplicar ventas globales al subir histórico o mes anterior
+  const baseYmSet = new Set();
+  BASE_DATA.monthly.forEach(r => baseYmSet.add(`${r[0]}-${String(r[1]).padStart(2,'0')}`));
+
   const vIdxMap = Object.fromEntries(DATA.vendors.map((v,i)=>[v,i]));
   const dIdxMap = Object.fromEntries(DATA.doc_types.map((d,i)=>[d,i]));
   const cpIdxMap = Object.fromEntries(DATA.cond_pagos.map((c,i)=>[c,i]));
@@ -1146,93 +1677,181 @@ function mergeRowsIntoDATA(rawRows, fileName) {
     return map[k];
   };
 
-  // Deduplicate internally inside uploaded file by (Nombre Doc, N° Doc, Línea)
-  const seen = new Map();
-  rawRows.forEach(r => {
-    const norm = {};
-    Object.keys(r).forEach(k => norm[k.trim()] = r[k]);
-    const doc = String(norm['Nombre Doc'] || '').trim();
-    const num = String(norm['Número del Documento'] || '').trim();
-    const lin = String(norm['Línea'] || '').trim();
-    if (!doc || !num) return;
-    seen.set(`${doc}|${num}|${lin}`, norm);
-  });
+  const addedYms = new Set();
+  const detailOnlyYms = new Set();
+  const newDocsMonthly = new Map();
+  const newDocsClient = new Map();
+  let addedRows = 0, addedNet = 0, maxNewISO = DATA.meta.date_max || '';
 
-  // Aggregate by monthly bucket + client bucket (additive preview for new months not yet in DATA)
-  const existingKeys = new Set();
-  const minNewDate = [];
-  const maxNewDate = [];
-  seen.forEach(r => {
-    const dt = parseLocalDate(r['Fecha']);
+  const mBucket = new Map();
+  DATA.monthly.forEach(m => mBucket.set(`${m[0]}|${m[1]}|${m[2]}|${m[3]}`, m));
+  const cpBucket = new Map();
+  DATA.monthly_cond.forEach(m => cpBucket.set(`${m[0]}|${m[1]}|${m[2]}|${m[3]}`, m));
+  const cBucket = new Map();
+  DATA.clients.forEach(c => cBucket.set(`${c[0]}|${c[1]}|${c[2]}`, c));
+
+  SESSION_ROWS.forEach(r => {
+    const dt = r._dt;
     if (!dt) return;
     const yr = dt.getFullYear(), mo = dt.getMonth() + 1;
-    minNewDate.push(dt); maxNewDate.push(dt);
-    const vIdx = getOrAdd(DATA.vendors, vIdxMap, r['Nombre del Vendedor']);
-    const dIdx = getOrAdd(DATA.doc_types, dIdxMap, r['Nombre Doc']);
-    const cpIdx = getOrAdd(DATA.cond_pagos, cpIdxMap, r['Cond. Pago']);
-    const tot = parseLocalNum(r['Total Detalle']);
-    const qty = parseLocalNum(r['Cantidad']);
-    // Find existing monthly bucket
-    const existing = DATA.monthly.find(m => m[0]===yr && m[1]===mo && m[2]===vIdx && m[3]===dIdx);
-    if (existing) { existing[4] += tot; existing[5] += qty; existing[6] += 0; existing[7] += 1; }
-    else DATA.monthly.push([yr, mo, vIdx, dIdx, tot, qty, 1, 1]);
+    const ym = `${yr}-${String(mo).padStart(2,'0')}`;
+    if (baseYmSet.has(ym)) {
+      detailOnlyYms.add(ym);
+      return; // Ya está sumado en BASE_DATA; se usa solo para alertas mensuales sin duplicar
+    }
+    addedYms.add(ym);
+    const vIdx = getOrAdd(DATA.vendors, vIdxMap, r._vendor);
+    const dIdx = getOrAdd(DATA.doc_types, dIdxMap, r._doc);
+    const cpIdx = getOrAdd(DATA.cond_pagos, cpIdxMap, r._cond);
 
-    const exCp = DATA.monthly_cond.find(m => m[0]===yr && m[1]===mo && m[2]===vIdx && m[3]===cpIdx);
-    if (exCp) exCp[4] += tot;
-    else DATA.monthly_cond.push([yr, mo, vIdx, cpIdx, tot]);
+    const mk = `${yr}|${mo}|${vIdx}|${dIdx}`;
+    let exM = mBucket.get(mk);
+    if (!exM) { exM = [yr, mo, vIdx, dIdx, 0, 0, 0, 0]; DATA.monthly.push(exM); mBucket.set(mk, exM); }
+    exM[4] += r._tot; exM[5] += r._qty; exM[7] += 1;
+    if (!newDocsMonthly.has(mk)) newDocsMonthly.set(mk, new Set());
+    newDocsMonthly.get(mk).add(r._docKey);
 
-    const codC = String(r['Código del Cliente'] || 'SIN RUT').trim();
-    const nomC = String(r['Nombre del Cliente'] || codC).trim();
-    const exC = DATA.clients.find(c => c[0]===yr && c[1]===vIdx && c[2]===codC);
-    if (exC) { exC[4] += tot; exC[5] += qty; }
-    else DATA.clients.push([yr, vIdx, codC, nomC, tot, qty, 1]);
+    const cpk = `${yr}|${mo}|${vIdx}|${cpIdx}`;
+    let exCp = cpBucket.get(cpk);
+    if (!exCp) { exCp = [yr, mo, vIdx, cpIdx, 0]; DATA.monthly_cond.push(exCp); cpBucket.set(cpk, exCp); }
+    exCp[4] += r._tot;
+
+    const ck = `${yr}|${vIdx}|${r._cod}`;
+    let exC = cBucket.get(ck);
+    if (!exC) { exC = [yr, vIdx, r._cod, r._nombre, 0, 0, 0]; DATA.clients.push(exC); cBucket.set(ck, exC); }
+    exC[4] += r._tot; exC[5] += r._qty;
+    if (!newDocsClient.has(ck)) newDocsClient.set(ck, new Set());
+    newDocsClient.get(ck).add(r._docKey);
 
     if (!DATA.meta.years.includes(yr)) DATA.meta.years.push(yr);
     if (!DATA.meta.max_month_by_year[yr] || mo > DATA.meta.max_month_by_year[yr]) {
       DATA.meta.max_month_by_year[yr] = mo;
     }
-    added++; netAdd += tot;
+    if (!maxNewISO || r._dateISO > maxNewISO) maxNewISO = r._dateISO;
+    addedRows++; addedNet += r._tot;
   });
 
+  newDocsMonthly.forEach((docSet, mk) => { mBucket.get(mk)[6] += docSet.size; });
+  newDocsClient.forEach((docSet, ck) => { cBucket.get(ck)[6] += docSet.size; });
+
   DATA.meta.years.sort((a,b)=>a-b);
-  DATA.meta.rows += added;
-  DATA.meta.total_net += netAdd;
-  if (maxNewDate.length) {
-    const mx = new Date(Math.max(...maxNewDate));
-    DATA.meta.date_max = mx.toISOString().slice(0,10);
+  DATA.meta.rows += addedRows;
+  DATA.meta.total_net += addedNet;
+  if (maxNewISO) DATA.meta.date_max = maxNewISO;
+
+  if (addedYms.size) {
+    const newest = [...addedYms].sort().reverse()[0];
+    STATE.alertControlYm = newest;
+    STATE.alertBaseYm = prevYmStr(newest);
   }
+
   populateSelectors();
   renderAll();
-  const msg = `Archivo "${fileName}" sumado en vista previa local: ${fmtNum(added)} filas netas (${fmtCLP(netAdd)}). Para guardarlo de forma permanente y deduplicada, súbelo a datos_mensuales/ en GitHub.`;
+
+  const clearBtn = document.getElementById('clearLocalUploadBtn');
+  if (clearBtn) clearBtn.style.display = SESSION_ROWS.size ? 'inline-flex' : 'none';
+
+  const parts = [];
+  if (addedYms.size) parts.push(`Meses nuevos sumados: ${[...addedYms].sort().join(', ')} (${fmtNum(addedRows)} líneas · ${fmtCLP(addedNet)})`);
+  if (detailOnlyYms.size) parts.push(`Meses ya en base (solo detalle para alertas, sin duplicar): ${[...detailOnlyYms].sort().join(', ')}`);
+  const msg = `${lastFileName ? '"' + lastFileName + '" procesado — ' : ''}${parts.join(' | ') || 'Sin filas nuevas'}. Total único en sesión: ${fmtNum(SESSION_ROWS.size)} filas.`;
   showStatus(msg, 'ok');
-  if (logEl) logEl.innerHTML = `<strong>Última carga local:</strong> ${msg}`;
+  const logEl = document.getElementById('uploadLog');
+  if (logEl) {
+    logEl.innerHTML = `<strong>Carga local deduplicada activa:</strong> ${escHtml(msg)}<br><small style="color:var(--muted);">Archivos en sesión: ${SESSION_FILES.map(escHtml).join(', ')} · Para dejarlo fijo en la web, reemplaza el <code>ventas_YYYY_MM.xls</code> en <code>datos_mensuales/</code> en GitHub.</small>`;
+  }
+}
+
+function mergeRowsIntoDATA(rawRows, fileName) {
+  if (!rawRows || !rawRows.length) {
+    showStatus('El archivo "' + fileName + '" no contiene filas válidas.', 'err');
+    return;
+  }
+  const sample = {};
+  Object.keys(rawRows[0]).forEach(k => sample[k.replace(/^\uFEFF/, '').trim()] = rawRows[0][k]);
+  if (!('Total Detalle' in sample) || !('Nombre Doc' in sample) || !('Fecha' in sample)) {
+    showStatus('Faltan columnas esperadas del ERP (Nombre Doc, Fecha, Total Detalle) en "' + fileName + '".', 'err');
+    return;
+  }
+
+  let validInFile = 0, replacedDup = 0;
+  rawRows.forEach(r => {
+    const norm = {};
+    Object.keys(r).forEach(k => norm[k.replace(/^\uFEFF/, '').trim()] = r[k]);
+    const doc = String(norm['Nombre Doc'] || '').trim();
+    const num = normIntKey(norm['Número del Documento']);
+    const lin = normIntKey(norm['Línea']);
+    const dt = parseLocalDate(norm['Fecha']);
+    if (!doc || !num || !dt) return;
+    const key = `${doc}|${num}|${lin}`;
+    if (SESSION_ROWS.has(key)) replacedDup++;
+    SESSION_ROWS.set(key, {
+      _dt: dt,
+      _dateISO: fmtDateISO(dt),
+      _doc: doc,
+      _docKey: `${doc}|${num}`,
+      _isNC: doc.toUpperCase().includes('N.C.'),
+      _vendor: String(norm['Nombre del Vendedor'] || 'SIN DATO').trim(),
+      _cond: String(norm['Cond. Pago'] || 'SIN DATO').trim(),
+      _cod: String(norm['Código del Cliente'] || 'SIN RUT').trim(),
+      _nombre: String(norm['Nombre del Cliente'] || norm['Código del Cliente'] || 'SIN NOMBRE').trim(),
+      _tot: parseLocalNum(norm['Total Detalle']),
+      _qty: parseLocalNum(norm['Cantidad'])
+    });
+    validInFile++;
+  });
+
+  if (!validInFile) {
+    showStatus('No se encontraron filas con fecha y documento válidos en "' + fileName + '".', 'err');
+    return;
+  }
+  if (!SESSION_FILES.includes(fileName)) SESSION_FILES.push(fileName);
+  rebuildDataFromSession(fileName + (replacedDup ? ` (${fmtNum(replacedDup)} líneas repetidas reemplazadas)` : ''));
 }
 
 function handleFile(file) {
   if (!file) return;
   const ext = file.name.split('.').pop().toLowerCase();
   if (ext === 'csv') {
-    Papa.parse(file, {
-      header: true, skipEmptyLines: true,
-      complete: res => mergeRowsIntoDATA(res.data, file.name),
-      error: () => showStatus('Error al leer el CSV.', 'err')
-    });
-  } else if (ext === 'xlsx' || ext === 'xls') {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const text = decodeSmartBuffer(e.target.result);
+      Papa.parse(text, {
+        header: true, skipEmptyLines: true,
+        complete: res => mergeRowsIntoDATA(res.data, file.name),
+        error: () => showStatus('Error al leer el CSV.', 'err')
+      });
+    };
+    reader.readAsArrayBuffer(file);
+  } else if (ext === 'xls' || ext === 'xlsx') {
     const reader = new FileReader();
     reader.onload = e => {
       try {
-        const wb = XLSX.read(e.target.result, { type: 'array' });
-        const sheet = wb.SheetNames.includes('BBDD VENTA') ? 'BBDD VENTA' : wb.SheetNames[0];
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '' });
-        mergeRowsIntoDATA(rows, file.name);
+        const buf = e.target.result;
+        const head = new TextDecoder('windows-1252').decode(buf.slice(0, 512)).toLowerCase();
+        // Defontana exporta tablas HTML con extensión .xls codificadas en Windows-1252
+        if (head.includes('<html') || head.includes('<table') || head.includes('<tr')) {
+          const fullText = decodeSmartBuffer(buf);
+          const rows = parseHtmlXlsTable(fullText);
+          if (!rows.length) throw new Error('Tabla HTML vacía o sin encabezados.');
+          mergeRowsIntoDATA(rows, file.name);
+        } else {
+          const wb = XLSX.read(buf, { type: 'array' });
+          const sheet = wb.SheetNames.includes('BBDD VENTA') ? 'BBDD VENTA' : wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheet], { defval: '' });
+          mergeRowsIntoDATA(rows, file.name);
+        }
       } catch (err) {
-        showStatus('No se pudo leer el archivo Excel: ' + err.message, 'err');
+        showStatus('No se pudo leer "' + file.name + '": ' + err.message, 'err');
       }
     };
     reader.readAsArrayBuffer(file);
   } else {
-    showStatus('Formato no soportado. Usa .csv o .xlsx.', 'err');
+    showStatus('Formato no soportado. Usa .xls (crudo Defontana), .xlsx o .csv.', 'err');
   }
+}
+function handleFiles(fileList) {
+  [...(fileList || [])].forEach(f => handleFile(f));
 }
 
 // Wire UI
@@ -1301,19 +1920,44 @@ document.getElementById('skuChartQtyBtn').onclick = e => {
   document.getElementById('skuChartValBtn').classList.remove('active'); renderSkuTrend();
 };
 
+document.getElementById('alertBaseYm').onchange = e => { STATE.alertBaseYm = e.target.value; renderClientAlerts(); };
+document.getElementById('alertControlYm').onchange = e => { STATE.alertControlYm = e.target.value; renderClientAlerts(); };
+document.getElementById('searchAlertClient').oninput = e => { STATE.alertSearch = e.target.value; renderClientAlerts(); };
+document.getElementById('exportAlertsCsv').onclick = exportAlertsCsv;
+['amodeZeroBtn','amodeDropBtn','amodeAllBtn'].forEach(id => {
+  document.getElementById(id).onclick = e => {
+    ['amodeZeroBtn','amodeDropBtn','amodeAllBtn'].forEach(x => document.getElementById(x).classList.remove('active'));
+    e.target.classList.add('active');
+    STATE.alertMode = e.target.dataset.amode;
+    renderClientAlerts();
+  };
+});
+document.getElementById('clearLocalUploadBtn').onclick = () => {
+  SESSION_ROWS.clear();
+  SESSION_FILES.length = 0;
+  DATA = deepCloneData(BASE_DATA);
+  STATE.alertBaseYm = ''; STATE.alertControlYm = '';
+  document.getElementById('clearLocalUploadBtn').style.display = 'none';
+  document.getElementById('uploadLog').innerHTML = '';
+  populateSelectors();
+  renderAll();
+  showStatus('Carga local eliminada. Volviste a los datos base de GitHub.', 'info');
+};
+
 const qfi = document.getElementById('quickFileInput');
 document.getElementById('openUploadBtn').onclick = () => qfi.click();
 document.getElementById('dzBtn').onclick = () => qfi.click();
-qfi.onchange = e => { handleFile(e.target.files[0]); qfi.value = ''; };
+qfi.onchange = e => { handleFiles(e.target.files); qfi.value = ''; };
 const dz = document.getElementById('dropzone');
 dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag'); });
 dz.addEventListener('dragleave', () => dz.classList.remove('drag'));
-dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); handleFile(e.dataTransfer.files[0]); });
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag'); handleFiles(e.dataTransfer.files); });
 
 // Init: fetch JSON with cache-busting so GitHub Pages always loads newest push!
 fetch('./data/dashboard_data.json?t=' + Date.now())
   .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
   .then(json => {
+    BASE_DATA = deepCloneData(json);
     DATA = json;
     STATE.year = String(Math.max(...DATA.meta.years));
     STATE.monthMax = DATA.meta.max_month_by_year[STATE.year] || 12;

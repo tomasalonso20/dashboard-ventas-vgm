@@ -1,0 +1,4 @@
+Coloca aqui UNA VEZ el archivo historico base (por ejemplo: historial de ventas 30.11.26.csv o BBDD.xlsx).
+El archivo data/dashboard_data.json ya incluye precargadas las 82.520 filas desde feb 2018 hasta nov 2026.
+Si vas a subir archivos mensuales nuevos (ej. dic 2026 en adelante) en datos_mensuales/,
+sube primero tu archivo historico base aqui para que el ETL combine historico + mensuales sin perder años anteriores.

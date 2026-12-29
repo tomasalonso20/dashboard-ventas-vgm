@@ -1,0 +1,5 @@
+Arrastra aqui cada cierre mensual exportado del ERP en formato .csv o .xlsx
+(por ejemplo: ventas_2026_12.csv, ventas_2027_01.xlsx).
+Al hacer Commit en GitHub, el workflow de GitHub Actions procesa el archivo,
+deduplica por (Nombre Doc, Número del Documento, Línea), actualiza data/dashboard_data.json
+y republica el dashboard en GitHub Pages automaticamente.

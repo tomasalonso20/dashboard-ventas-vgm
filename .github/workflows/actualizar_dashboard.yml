@@ -6,11 +6,12 @@ on:
     paths:
       - "datos_base/**"
       - "datos_mensuales/**"
+      - "datos_stock/**"
       - "scripts/procesar_ventas.py"
       - "scripts/requirements.txt"
       - ".github/workflows/actualizar_dashboard.yml"
       - "index.html"
-      - "data/dashboard_data.json"
+      - "data/*.json"
   workflow_dispatch:
 
 permissions:
@@ -42,24 +43,24 @@ jobs:
       - name: Instalar dependencias ETL
         run: pip install -r scripts/requirements.txt
 
-      - name: Procesar archivos base y mensuales
+      - name: Procesar ventas, detalle histórico y stock/costos
         run: |
-          if [ -n "$(find datos_base datos_mensuales -type f \( -iname '*.csv' -o -iname '*.xlsx' -o -iname '*.xls' \) 2>/dev/null)" ]; then
-            python scripts/procesar_ventas.py datos_base datos_mensuales data/dashboard_data.json
+          if [ -n "$(find datos_base datos_mensuales datos_stock -type f \( -iname '*.csv' -o -iname '*.xlsx' -o -iname '*.xls' \) 2>/dev/null)" ]; then
+            python scripts/procesar_ventas.py datos_base datos_mensuales data/dashboard_data.json datos_stock data/sales_detail.json data/stock_costos.json
           else
-            echo "Sin archivos nuevos en datos_base/ o datos_mensuales/; se mantiene data/dashboard_data.json actual."
+            echo "Sin archivos de entrada en datos_base/, datos_mensuales/ o datos_stock/; se conservan los JSON actuales."
           fi
 
-      - name: Guardar JSON actualizado en el repositorio
+      - name: Guardar JSON actualizados en el repositorio
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet data/dashboard_data.json; then
-            git add data/dashboard_data.json
-            git commit -m "chore: actualizar datos de ventas automáticamente [skip ci]"
+          if [ -n "$(git status --porcelain data/)" ]; then
+            git add data/*.json
+            git commit -m "chore: actualizar datos de ventas, detalle y stock automáticamente [skip ci]"
             git push || (git pull --rebase origin main && git push)
           else
-            echo "Sin cambios en data/dashboard_data.json."
+            echo "Sin cambios en data/*.json."
           fi
 
       - name: Configurar GitHub Pages
